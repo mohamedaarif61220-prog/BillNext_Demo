@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Billnest</title>
+    <link rel="icon" href="/billnest.svg" />
+    <link rel="stylesheet" href="/bootstrap.css" />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/ledger.js" defer></script>
+    <script src="/gstin.js" defer></script>
+    <script src="/demo.js" defer></script>
+    <script src="/billnest-app.js" defer></script>
+    <script src="/billing.js" defer></script>
+    <script src="/signature.js" defer></script>
+    <script src="/reports.js" defer></script>
+  </head>
+  <body>
+    <div id="root">
+      <div class="loading billnestLoading" role="status">
+        <div class="bnSymbol"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="bnViolet" x1="10" y1="2" x2="82" y2="92" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8765ff"/><stop offset=".53" stop-color="#603be1"/><stop offset="1" stop-color="#39229f"/>
+    </linearGradient>
+    <linearGradient id="bnMint" x1="16" y1="57" x2="75" y2="81" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#adffe5"/><stop offset="1" stop-color="#36e4c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="26" fill="url(#bnViolet)"/>
+  <g class="bnBill">
+    <path fill="white" fill-rule="evenodd" d="M28 59V20L34 24L40 20L46 24L52 20C68 20 73 36 62 44C73 49 71 59 65 63Q45 68 28 59ZM39 31V41H50C59 41 59 31 50 31ZM39 49V59H52C61 59 61 49 52 49Z"/>
+  </g>
+  <path class="bnNest" fill="url(#bnMint)" d="M14 55Q47 81 82 52C76 86 24 91 14 55Z"/>
+</svg>
+</div>
+        <strong>Bill<span>nest</span></strong>
+        <div class="bnTrack" aria-hidden="true"></div>
+        <small>Loading…</small>
+      </div>
+    </div>
+    <div id="layer"></div>
+    <div id="notice" role="status"></div>
+  </body>
+</html>
