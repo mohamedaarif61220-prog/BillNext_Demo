@@ -466,8 +466,8 @@ async function backupWorkbook(snapshot) {
   });
   overview.getCell("E1").fill={type:"pattern",pattern:"none"};
   overview.getCell("A1").note="All inventory for this business. The party list is independent of the items.";
-  sheet("Items",["Item","Code","Type","Category","Unit","Opening stock","Current stock","Sales price (₹)","Cost (₹)","GST %","ID"],
-    v.items.map(i=>[i.name,i.code,i.type||"Product",i.category,i.unit,i.opening==null?null:i.opening/1000,i.stock==null?null:i.stock/1000,rs(i.sell),rs(i.buy),i.gst/100,i.id]));
+  sheet("Items",["Item","Code","Type","Category","Unit","Opening stock","Current stock","Sales price (₹)","Cost (₹)","GST %","ID","HSN"],
+    v.items.map(i=>[i.name,i.code,i.type||"Product",i.category,i.unit,i.opening==null?null:i.opening/1000,i.stock==null?null:i.stock/1000,rs(i.sell),rs(i.buy),i.gst/100,i.id,i.hsn||""]));
   const byParty=sheet("Bills by party",["Party name","Bill number","Bill date","Items and quantities","Total (₹)","Paid (₹)","Balance (₹)","Type","Mobile","GSTIN","Party ID","Name on bill"],rows);
   byParty.views=[{state:"frozen",xSplit:1,ySplit:1}];
   byParty.getColumn(1).width=32;

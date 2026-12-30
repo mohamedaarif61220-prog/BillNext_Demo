@@ -5,7 +5,7 @@ globalThis.Ledger = (() => {
   "-" +
   String(b.number).padStart(4, "0");
   const kinds = ["sale", "purchase", "saleReturn", "purchaseReturn"];
-  const units = ["PCS", "PAIR", "HF", "KGS", "JAR", "PKT", "SET"];
+  const units = ["PCS", "PAIR", "HF", "KGS", "JAR", "PKT", "SET", "BAG", "BOX", "CTN", "LTR"];
   const tables = ["parties", "items", "bills", "entries", "receipts"];
   const sign = (k) => (["sale", "purchaseReturn"].includes(k) ? 1 : -1);
   const key = (rows, id) => rows.find((x) => x.id === id);
@@ -89,6 +89,8 @@ globalThis.Ledger = (() => {
     };
   }
   function item(o) {
+    const hsn=str(o.hsn??"","HSN",8,true);
+    check(!hsn || /^\d{4,8}$/.test(hsn),"Check the HSN code.");
     check(typeof o.free === "boolean");
     if (/\bFREE\b/i.test(o.name)) o = { ...o, free: true };
     return {
@@ -99,6 +101,7 @@ globalThis.Ledger = (() => {
         : {}),
       name: str(o.name, "item name"),
       code: str(o.code, "item code", 32),
+      ...(hsn?{hsn}:{}),
       unit: choice(o.unit, units, "unit"),
       opening:
         o.type === "Service" || o.opening === null ? null : num(o.opening, "stock", -99999999999),
@@ -275,6 +278,57 @@ globalThis.Ledger = (() => {
         check(remaining[b.id] >= 0, "Payment exceeds the balance of this bill.");
       }
   }
+  function stockUnits(value, unit) {
+    const scaled=Math.round(value*1000);
+    check(Number.isFinite(value) && value>0 && value<=999999 && scaled/1000===value,
+      "Enter a positive quantity up to 999999 with at most three decimals.");
+    check(["BAG","KGS","LTR"].includes(unit)||Number.isInteger(value),
+      "Enter a whole quantity for "+unit+".");
+    return value;
+  }
+  function scannedStock(before,data) {
+    check(Array.isArray(data?.lines) && data.lines.length>0 && data.lines.length<=100,
+      "Review between 1 and 100 products.");
+    const db=structuredClone(before), stock=view(db).items;
+    const norm=s=>s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
+    const seen=new Set(), created=[], duplicates=[];
+    const when=date(data.date), note=str(data.note||"","reference",120,true);
+    let serial=db.items.length+1;
+    for(const [idx,line] of data.lines.entries()){
+      try{
+        let itemId=line.item;
+        if(itemId===null){
+          const name=str(line.name,"product name");
+          check(!db.items.some(i=>norm(i.name)===norm(name)), "Select the existing product or combine repeated rows.");
+          let code=str(line.code||"","item code",32,true);
+          if(!code){
+            do {code="ITM"+String(serial++).padStart(3,"0")}
+            while(db.items.some(i=>i.code.toUpperCase()===code));
+          }
+          check(!db.items.some(i=>norm(i.code)===norm(code)),"Choose an unused item code.");
+          itemId=insert(db,"items",{name,code,unit:line.unit,hsn:line.hsn,buy:line.buy,sell:line.sell,
+            gst:line.gst,free:false,opening:0});
+          created.push(itemId);
+        }else{
+          const product=key(stock,num(itemId,"product",1));
+          check(product && product.type!=="Service","Choose a stock product.");
+          check(product.unit===line.unit,"Check the receiving unit.");
+          if(product.stock===null){
+            const current=num(line.current,"stock before delivery",-99999999999,99999999999);
+            key(db.items,itemId).opening=num(current-product.moved,"opening stock",-99999999999,99999999999);
+          }
+          if(db.receipts.some(r=>r.item===itemId && r.date===when &&
+             (r.units===line.units || (note && norm(r.note||"")===norm(note))))) duplicates.push(product.name);
+        }
+        check(!seen.has(itemId),"Combine repeated rows for the same product.");
+        seen.add(itemId);
+        insert(db,"receipts",{item:itemId,units:line.units,date:when,note});
+      }catch(e){throw Error("Row "+(idx+1)+". "+e.message)}
+    }
+    check(!duplicates.length || data.allowRepeat===true,"Possible duplicate delivery. Review stock additions first.");
+    verify(db);
+    return {db,result:{count:seen.size,created:created.length,duplicates}};
+  }
   function receipt(db, o, restore) {
     const product = key(db.items, o.item);
     check(product, "Choose an item.");
@@ -282,7 +336,7 @@ globalThis.Ledger = (() => {
     check(restore || product.opening !== null, "Enter the current stock in Items first.");
     return {
       item: product.id,
-      units: num(o.units, "whole units", 1, 999999),
+      units: stockUnits(o.units,product.unit),
       date: date(o.date),
       note: str(o.note || "", "note", 120, true),
     };
@@ -332,7 +386,40 @@ globalThis.Ledger = (() => {
   function change(db, cmd) {
     const { action, table, data, id } = cmd;
     let result = null;
-    if (action === "syncBusiness") {
+    if (action === "scannedStock") return scannedStock(db,data);
+    if (action === "scannedSale") {
+      check(data?.kind === "sale" && !id && Array.isArray(data.lines), "Invalid scanned invoice.");
+      // Work on a copy so a rejected bill cannot create orphan master records.
+      db = structuredClone(db);
+      const norm = name => name.trim().replace(/\s+/g," ").toLowerCase();
+      const sale = {...data};
+      if (sale.party === -1) {
+        const name = str(cmd.newParty, "customer name");
+        check(!db.parties.some(p=>norm(p.name)===norm(name)), "Select the existing customer.");
+        sale.party = insert(db,"parties",{name,category:"",type:"Customer",mobile:"",opening:0});
+      }
+      const added = new Map();
+      let serial = db.items.length + 1;
+      sale.lines = data.lines.map(line=>{
+        if (!(line.item < 0)) return line;
+        const name = str(line.name, "item name");
+        const ident = norm(name);
+        let itemId = added.get(ident);
+        if (!itemId) {
+          check(!db.items.some(i=>norm(i.name)===ident), "Select the existing item " + name + ".");
+          let code;
+          do { code = "ITM" + String(serial++).padStart(3,"0"); }
+          while (db.items.some(i=>i.code.toUpperCase()===code));
+          itemId = insert(db,"items",{name,code,unit:line.unit,opening:null,free:false,buy:null,sell:line.price,gst:line.gst});
+          added.set(ident,itemId);
+        }
+        const product=key(db.items,itemId);
+        check(product.unit===line.unit && product.gst===line.gst && (!product.free||line.price===0),
+          "Check unit, free status and tax for " + name + ".");
+        return {...line,item:itemId};
+      });
+      result=insert(db,"bills",sale);
+    } else if (action === "syncBusiness") {
       check(cmd.items === true || cmd.parties === true, "Choose Items or Parties.");
       const source = view(cmd.sourceData);
       result = { items: 0, parties: 0, skipped: 0 };
@@ -432,8 +519,8 @@ globalThis.Ledger = (() => {
     const receipts = db.receipts || [];
     for (const r of receipts) {
       const i = key(items, r.item);
-      i.moved += r.units * 1000;
-      if (i.stock !== null) i.stock += r.units * 1000;
+      i.moved += Math.round(r.units * 1000);
+      if (i.stock !== null) i.stock += Math.round(r.units * 1000);
     }
     const accounts = { cash: db.settings.cash, bank: db.settings.bank };
     const moves = [];
@@ -485,5 +572,5 @@ globalThis.Ledger = (() => {
       settings: db.settings,
     };
   }
-  return { validatedLogo, ref, kinds, units, tables, sign, key, sum, calc, totals, change, view };
+  return { stockUnits, validatedLogo, ref, kinds, units, tables, sign, key, sum, calc, totals, change, view };
 })();

@@ -1072,7 +1072,7 @@ function itemForm(id, after, created, initialName = "") {
     KGS: "Kilograms",
     JAR: "Jar",
     PKT: "Packet",
-    SET: "Set",
+    SET: "Set", BAG:"Bag", BOX:"Box", CTN:"Carton", LTR:"Litre",
   };
   modal(
     id ? "Edit Item" : "Add Item",
@@ -1110,6 +1110,7 @@ function itemForm(id, after, created, initialName = "") {
  <details class="record-extra"><summary>More details</summary><div class="fields">
  ${input("Item Code", "code", i.code || next(), "text", 'required maxlength="32"')}
  ${number("Purchase Price (₹)", "buy", i.buy)}
+ ${input("HSN (optional)", "hsn", i.hsn, "text", 'inputmode="numeric" maxlength="8" pattern="[0-9]{4,8}"')}
  <label class="check wide"><input type="checkbox" name="free" ${i.free ? "checked" : ""}>Free item</label></div></details>`,
     (f, form, again) => {
       const free = !!f.free;
@@ -1346,6 +1347,9 @@ document.addEventListener("click", async (e) => {
       case "syncbusiness":
         syncBusiness();
         break;
+      case "scanstock":
+        BillScan.open("stock");
+        break;
       case "newbusiness":
         addBusiness();
         break;
@@ -1435,7 +1439,7 @@ function stockPage() {
   return (
     head(
       "Add Stock",
-      button("View items", "go:items", "Package", "outline"),
+      button("Scan stock","scanstock","ScanLine") + button("View items", "go:items", "Package", "outline"),
       "Record items brought in from the market. Only inventory changes.",
     ) +
     `<form id="stockform" class="panel editor">

@@ -256,7 +256,7 @@ function billEditor() {
   return (
     head(
       title,
-      button(
+      (kind==="sale"&&!old?button("Scan bill","scanbill","ScanLine","outline"):"") + button(
         "Cancel",
         "go:" + (old ? "preview/" + old.id : draft.purchase ? "purchases" : "sales"),
         "X",
@@ -518,9 +518,13 @@ function bindBill() {
         return;
       }
       let { kind, party, lines, id } = draft;
+      if (draft.reviewedTotal!=null && totals(lines).amount!==draft.reviewedTotal &&
+          !confirm("The total changed after photo review. Generate this bill for "+money(totals(lines).amount)+"?")) return;
+      const createRecords=party===-1||lines.some(l=>l.item<0);
       await save(
         {
-          action: "save",
+          action: createRecords ? "scannedSale" : "save",
+          ...(party===-1?{newParty:draft.newParty}:{}),
           table: "bills",
           id,
           data: {
@@ -550,6 +554,9 @@ function bindBill() {
 }
 async function billingClick(a, b) {
   switch (a) {
+    case "scanbill":
+      BillScan.open();
+      break;
     case "newparty":
       partyForm(0, chooseParty);
       break;

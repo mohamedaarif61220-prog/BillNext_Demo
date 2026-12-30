@@ -1,0 +1,44 @@
+.scanDialog {width:min(540px,95vw)}
+.scanDialog.reviewing {width:min(1060px,96vw)}
+.scanDialog .actions,.scanHeading,.scanConfirm {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.scanDialog .scanConfirm {display:grid;grid-template-columns:auto 1fr;font-size:.9rem}
+.scanDialog .scanConfirm input {width:18px;height:18px;accent-color:var(--primary)}
+.scanDialog .dialoghead,.scanDialog .dialogfoot {position:sticky;z-index:2;background:white}
+.scanDialog .dialoghead {top:0}
+.scanDialog .dialogfoot {bottom:0}
+.scanPhoto {min-width:0}
+.scanFrame {max-height:51vh;overflow:auto;border-radius:10px;background:#f6f5fd}
+.scanFrame img {width:100%;display:block;max-height:51vh;object-fit:contain}
+.scanFrame img.enlarged {width:210%;max-width:none;max-height:none}
+.scanDialog .actions,#scanStatus:not(:empty),#scanConsent p,.scanDialog .field,.scanDialog .scanFeedback {margin-top:12px}
+.scanHeading {justify-content:space-between;overflow-wrap:anywhere}
+.scanRow {padding:14px;border:1px solid var(--line);border-radius:12px;margin:16px 0}
+.scanPair,.scanTriplet {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.scanTriplet {grid-template-columns:repeat(3,minmax(0,1fr))}
+.scanDialog .field,.scanDialog .form-control,.scanDialog .form-select,#scanReview {min-width:0;width:100%}
+.scanDialog .hint {overflow-wrap:anywhere}
+#scanSum {font-weight:650;margin:14px 0;color:var(--primary)}
+@media(min-width:801px){
+  .reviewing .scanGrid {display:grid;grid-template-columns:44% 1fr;align-items:start;gap:22px}
+  .reviewing .scanPhoto {position:sticky;top:80px}
+  .reviewing .scanFrame,.reviewing .scanFrame img:not(.enlarged) {max-height:58vh}
+}
+@media(max-width:600px){
+  .scanDialog .dialogbody,.scanDialog .dialoghead,.scanDialog .dialogfoot {padding:12px}
+  .scanDialog .dialoghead h2 {font-size:1.05rem}
+  .scanRow {padding:10px}
+  .scanTriplet {grid-template-columns:1fr 1fr}
+  .scanTriplet .field:last-child {grid-column:1/-1}
+  .pagehead:has([data-do="scanbill"]) {flex-wrap:wrap;gap:10px}
+}
+.scanDialog .stockCheck {display:flex;align-items:center;gap:9px;margin:10px 0}
+.stockCheck input {width:17px;height:17px;accent-color:var(--primary);flex-shrink:0}
+.stockRow .scanHeading b {flex:1;min-width:100px}
+.stockRow .scanHeading .text-link {font-size:.83rem}
+.stockRow .scanFeedback {font-weight:600;color:var(--primary)}
+.stockRow .scanFeedback.text-danger {font-weight:500}
+.stockRow .scanFeedback.repeat {color:#875300}
+.stockRow.stockSkip {background:#f6f7fc}
+.stockRow .scanNew {padding-bottom:8px}
+.stockRow .hint {font-size:.83rem}
+@media(max-width:600px){.pagehead:has([data-do="scanstock"]){flex-wrap:wrap;gap:10px}}
